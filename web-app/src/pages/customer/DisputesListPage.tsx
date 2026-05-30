@@ -2,6 +2,7 @@
 // Reads GET /api/disputes/my (returns array of dispute docs).
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { AlertTriangle, ChevronRight, Loader2, Inbox } from 'lucide-react';
 
 interface Dispute {
@@ -24,18 +25,8 @@ const STATUS_STYLE: Record<string, string> = {
   resolved: 'bg-green-100 text-green-900',
 };
 
-const REASON_LABEL: Record<string, string> = {
-  not_completed: 'Работа не выполнена',
-  quality_issue: 'Качество работы',
-  no_show: 'Неявка',
-  overcharge: 'Завышение цены',
-  damage: 'Повреждение',
-  wrong_service: 'Не та услуга',
-  communication: 'Проблемы связи',
-  other: 'Другое',
-};
-
 export default function DisputesListPage() {
+  const { t } = useTranslation();
   const [items, setItems] = useState<Dispute[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,11 +46,10 @@ export default function DisputesListPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 md:px-6 py-10" data-testid="disputes-list-page">
       <h1 className="text-3xl font-extrabold mb-2" data-testid="disputes-title">
-        Мои споры
+        {t('dispute.title')}
       </h1>
       <p className="text-sm text-[var(--text-2)] mb-6">
-        Если работа не выполнена или возникли проблемы — откройте спор. Эскроу будет
-        заморожен до решения администратором.
+        {t('dispute.subtitle')}
       </p>
 
       {error && (
@@ -77,7 +67,7 @@ export default function DisputesListPage() {
           data-testid="disputes-loading"
         >
           <Loader2 size={28} className="mx-auto animate-spin mb-3 text-[var(--primary-h)]" />
-          <p className="text-sm text-[var(--text-2)]">Загружаем споры…</p>
+          <p className="text-sm text-[var(--text-2)]">{t('dispute.loading')}</p>
         </div>
       )}
 
@@ -87,9 +77,9 @@ export default function DisputesListPage() {
           data-testid="disputes-empty"
         >
           <Inbox size={32} className="mx-auto mb-3 text-[var(--text-2)]" />
-          <h3 className="text-lg font-extrabold mb-1">Споров нет</h3>
+          <h3 className="text-lg font-extrabold mb-1">{t('dispute.empty_title')}</h3>
           <p className="text-sm text-[var(--text-2)]">
-            Это хорошо — все ваши заказы прошли без вмешательства администратора.
+            {t('dispute.empty_body')}
           </p>
         </div>
       )}
@@ -114,7 +104,7 @@ export default function DisputesListPage() {
                     }
                   />
                   <span className="text-sm font-bold">
-                    {REASON_LABEL[d.reason] || d.reason}
+                    {t(`dispute.reason.${d.reason}`, d.reason)}
                   </span>
                   <span
                     className={`ml-1 px-2 py-0.5 rounded text-xs font-bold uppercase ${
