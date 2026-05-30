@@ -58,6 +58,14 @@ const RequestIntakePage = lazy(() => import('./pages/customer/RequestIntakePage'
 const RequestEstablishmentPage = lazy(() => import('./pages/customer/RequestEstablishmentPage'));
 const InspectionReportPage = lazy(() => import('./pages/customer/InspectionReportPage'));
 
+// Wave Ε.3 / Ε.4 / Ε.5 — customer surfaces
+const DisputesListPage = lazy(() => import('./pages/customer/DisputesListPage'));
+const DisputeDetailPage = lazy(() => import('./pages/customer/DisputeDetailPage'));
+const AutoImportLandingPage = lazy(() => import('./pages/public/AutoImportLandingPage'));
+const AutoImportRequestPage = lazy(() => import('./pages/customer/AutoImportRequestPage'));
+const AutoImportStatusPage = lazy(() => import('./pages/customer/AutoImportStatusPage'));
+const TwoFactorSetupPage = lazy(() => import('./pages/customer/TwoFactorSetupPage'));
+
 // Notifications (Sprint A4) — shared canonical page, two route mounts.
 const NotificationsPage = lazy(() => import('./pages/notifications/NotificationsPage'));
 
@@ -179,6 +187,8 @@ export default function App() {
           <Route path="/service-marketplace" element={<ServiceMarketplacePage />} />
           <Route path="/service-marketplace/new" element={<NewServiceRequestPage />} />
           <Route path="/mobile-app" element={<MobileAppPage />} />
+          {/* Ε.4 — Auto-Import public landing */}
+          <Route path="/auto-import" element={<AutoImportLandingPage />} />
           <Route path="/packages" element={<PackagesPage />} />
           <Route path="/packages/success" element={<PaymentSuccessPage />} />
           <Route path="/packages/paypal-mock" element={<PayPalMockPage />} />
@@ -205,6 +215,9 @@ export default function App() {
             <Route path="/dashboard/inspection/:jobId/timeline" element={<InspectionTimelinePage />} />
             <Route path="/dashboard/inspection/:jobId/report-cognition" element={<ReportCognitionPage />} />
             <Route path="/dashboard/inspection/:jobId/report" element={<InspectionReportPage />} />
+            {/* Wave Ε.3 — Disputes (customer or provider both can view their own) */}
+            <Route path="/dashboard/disputes" element={<DisputesListPage />} />
+            <Route path="/dashboard/disputes/:id" element={<DisputeDetailPage />} />
             <Route path="/account">
               <Route index element={<Navigate to="home" replace />} />
               <Route path="home" element={<CustomerHomePage />} />
@@ -216,6 +229,11 @@ export default function App() {
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="messages" element={<ChatListPage />} />
               <Route path="messages/:id" element={<ChatThreadPage />} />
+              {/* Ε.4 — Auto-Import customer surfaces */}
+              <Route path="auto-import/new" element={<AutoImportRequestPage />} />
+              <Route path="auto-import/:id" element={<AutoImportStatusPage />} />
+              {/* Ε.5 — 2FA security */}
+              <Route path="security/2fa" element={<TwoFactorSetupPage />} />
             </Route>
           </Route>
         </Route>
