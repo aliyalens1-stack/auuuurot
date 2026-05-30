@@ -142,8 +142,13 @@ async def create_request(body: CreateRequestBody, request: Request):
     user_id = _user_id_from_request(request)  # optional — guests allowed
 
     # Extended provider fields for snapshot
+    # Bug-fix (Wave Ε.2): organizations.city is stored lowercase ('berlin'),
+    # but customer requests come capitalised ('Berlin'). Use case-insensitive
+    # regex to bridge until a one-shot migration normalises the data.
+    import re as _re
+    city_re = {"$regex": f"^{_re.escape(body.city)}$", "$options": "i"}
     providers = await db.organizations.find(
-        {"status": "active", "city": body.city},
+        {"status": "active", "city": city_re},
         {"_id": 0, "slug": 1, "name": 1, "ratingAvg": 1, "reviewsCount": 1,
          "bookingsCount": 1, "avgResponseTimeMinutes": 1, "isVerified": 1,
          "type": 1, "yearsExperience": 1, "tuvVerified": 1, "yearFounded": 1},
