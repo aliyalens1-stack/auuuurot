@@ -1,0 +1,156 @@
+{
+  "ts": "2026-05-15T19:56:55.466161+00:00",
+  "base_url": "http://localhost:8001",
+  "scale": {
+    "inspectors_target": 200,
+    "customers_target": 800,
+    "requests_target": 1500,
+    "concurrency": 40
+  },
+  "registered": {
+    "inspectors": 199,
+    "customers": 800
+  },
+  "lifecycle_funnel": {
+    "requests_created": 1500,
+    "jobs_picked": 1500,
+    "reports_submitted": 1500,
+    "reports_approved": 1500,
+    "reports_accepted": 1500
+  },
+  "ops": {
+    "admin.approve_report": {
+      "total": 1500,
+      "ok": 1500,
+      "err": 0,
+      "success_rate_pct": 100.0,
+      "p50_ms": 411.5,
+      "p95_ms": 472.6,
+      "max_ms": 509.2,
+      "error_samples": []
+    },
+    "admin.login": {
+      "total": 1,
+      "ok": 1,
+      "err": 0,
+      "success_rate_pct": 100.0,
+      "p50_ms": 233.8,
+      "p95_ms": 233.79786500299815,
+      "max_ms": 233.8,
+      "error_samples": []
+    },
+    "customer.accept_report": {
+      "total": 1500,
+      "ok": 1500,
+      "err": 0,
+      "success_rate_pct": 100.0,
+      "p50_ms": 437.2,
+      "p95_ms": 512.8,
+      "max_ms": 592.5,
+      "error_samples": []
+    },
+    "customer.create_request": {
+      "total": 1500,
+      "ok": 1500,
+      "err": 0,
+      "success_rate_pct": 100.0,
+      "p50_ms": 281.1,
+      "p95_ms": 347.3,
+      "max_ms": 405.2,
+      "error_samples": []
+    },
+    "inspector.arrived": {
+      "total": 1500,
+      "ok": 1500,
+      "err": 0,
+      "success_rate_pct": 100.0,
+      "p50_ms": 220.0,
+      "p95_ms": 284.2,
+      "max_ms": 327.0,
+      "error_samples": []
+    },
+    "inspector.claim": {
+      "total": 1500,
+      "ok": 1500,
+      "err": 0,
+      "success_rate_pct": 100.0,
+      "p50_ms": 162.0,
+      "p95_ms": 204.7,
+      "max_ms": 250.2,
+      "error_samples": []
+    },
+    "inspector.list_open": {
+      "total": 1500,
+      "ok": 1500,
+      "err": 0,
+      "success_rate_pct": 100.0,
+      "p50_ms": 85.8,
+      "p95_ms": 116.2,
+      "max_ms": 186.8,
+      "error_samples": []
+    },
+    "inspector.media_upload_photo": {
+      "total": 1500,
+      "ok": 1500,
+      "err": 0,
+      "success_rate_pct": 100.0,
+      "p50_ms": 213.6,
+      "p95_ms": 288.6,
+      "max_ms": 343.5,
+      "error_samples": []
+    },
+    "inspector.media_upload_video": {
+      "total": 1500,
+      "ok": 1500,
+      "err": 0,
+      "success_rate_pct": 100.0,
+      "p50_ms": 202.9,
+      "p95_ms": 282.2,
+      "max_ms": 335.6,
+      "error_samples": []
+    },
+    "inspector.on_route": {
+      "total": 1500,
+      "ok": 1500,
+      "err": 0,
+      "success_rate_pct": 100.0,
+      "p50_ms": 219.2,
+      "p95_ms": 271.8,
+      "max_ms": 314.4,
+      "error_samples": []
+    },
+    "inspector.start_inspection": {
+      "total": 1500,
+      "ok": 1500,
+      "err": 0,
+      "success_rate_pct": 100.0,
+      "p50_ms": 241.4,
+      "p95_ms": 313.0,
+      "max_ms": 359.7,
+      "error_samples": []
+    },
+    "inspector.submit_report": {
+      "total": 1500,
+      "ok": 1500,
+      "err": 0,
+      "success_rate_pct": 100.0,
+      "p50_ms": 711.0,
+      "p95_ms": 871.8,
+      "max_ms": 1080.7,
+      "error_samples": []
+    },
+    "register": {
+      "total": 1000,
+      "ok": 999,
+      "err": 1,
+      "success_rate_pct": 99.9,
+      "p50_ms": 9001.9,
+      "p95_ms": 10307.0,
+      "max_ms": 12086.1,
+      "error_samples": [
+        "EXC: RemoteProtocolError: Server disconnected without sending a response."
+      ]
+    }
+  },
+  "wall_clock_s": 345.4
+}

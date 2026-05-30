@@ -1,0 +1,35 @@
+{
+  "summary": "Backend-only contract validation for Sprint Pricing-v2C (frontend customer-facing quote screen). Ran the existing 70 unit tests + 6 new HTTP integration tests against the public preview backend. All 76 tests pass. The contract the new frontend depends on is intact: every projection returned by POST/GET /api/customer/requests/{id}/quote (and /quote/confirm) includes a non-empty `explanation[]`, a `densitySnapshot` with a valid `effectiveDensity` bucket (high/medium/low/scarce), `customerTotal`, `manualReview`, `status`, and `digest`. Customer-safe view correctly strips `inspectorDistancePayout` / `platformDistanceFee`. Berlin seed data resolves to `effectiveDensity = 'low'` (multiplier 1.15) as expected. Confirmed quotes are immutable: re-POSTing /quote with a different basePrice did not change customerTotal or digest.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_customer_quote_contract.py",
+    "/app/test_reports/pytest/pricing_v2_results.xml",
+    "/app/test_reports/pytest/customer_quote_contract.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "customer_quote_router._customer_view correctly strips inspector payout fields — verified via test_create_quote_no_inspector_fields_at_root.",
+    "Confirm endpoint snapshots `densitySnapshot` and `explanation` per-job into car_requests.pricing.jobs — payments code can read these without recomputing (Pricing-2 invariant honored)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_customer_quote_contract.py (new)"
+  ],
+  "success_rate": {
+    "backend": "100% (76/76)",
+    "frontend": "not tested (per request — frontend-only sprint, UI testing skipped)"
+  },
+  "seed_data_creation": "Tests create transient car_requests prefixed with TEST_ via /api/customer/requests during fixture setup. Not cleaned up — schema allows arbitrary test requests under the customer account.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend pricing contract for v2C confirmed stable. New test file `tests/test_customer_quote_contract.py` exercises real HTTP against EXPO_PUBLIC_BACKEND_URL and validates: (a) explanation[] non-empty list of {label, amount, …} objects on every projection, (b) densitySnapshot.effectiveDensity ∈ {high, medium, low, scarce}, (c) confirmed quotes immutable on refresh POST, (d) customer view omits payout split. Reuse this file for regression on any future pricing change. Berlin seed bucket is 'low' (1.15× multiplier). Note: frontend UI not Playwright-tested per main agent's explicit request.",
+  "rca_of_issue": "N/A — no issues found. Tests confirm the frozen-projection contract the new PricingBreakdown.tsx renders from."
+}

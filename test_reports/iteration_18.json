@@ -1,0 +1,96 @@
+{
+  "summary": "Auth V2 backend testing — first pass. All 13 user-requested scenarios pass at the HTTP-status level. Legacy /api/auth/login, /api/auth/register, /api/auth/me unaffected. TTL index on email_verifications.expiresAt is created on first /v2/register/start call. Google /api/auth/google/session correctly rejects bogus + missing tokens. CRITICAL gap found: the global http_exception_handler in server.py (lines 884-893) discards the structured `detail` dict that auth_v2 raises, so the frontend never receives `code: WEAK_PASSWORD` with `failed[]`, `code: INVALID_CODE` with `remainingAttempts`, `code: TOO_MANY_ATTEMPTS`, `code: COOLDOWN` with `retryInSeconds`, or `code: EXPIRED`. Status codes are correct, but response bodies collapse to {error:true, code:VALIDATION_ERROR|RATE_LIMITED, message:'Unknown error', details:{}}. This will break the live password indicator, the 'X tries left' UI, and the 60s resend countdown on the verify-email screen.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "global / app.exception_handler(HTTPException) in /app/backend/server.py:884-893",
+        "issue": "Handler only preserves the body when the raised detail dict already has `error: true`. Anything else falls into the `else` branch which calls `_normalize_error(status_code, msg or '')`, dropping the original `code`, `failed`, `remainingAttempts`, `retryInSeconds`, etc. As a result, every structured error auth_v2.py raises (WEAK_PASSWORD/INVALID_CODE/TOO_MANY_ATTEMPTS/COOLDOWN/EXPIRED) is reduced to a generic VALIDATION_ERROR/RATE_LIMITED with no actionable details for the client.",
+        "priority": "CRITICAL"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "POST /api/auth/v2/register/start",
+        "issue": "When invalid email is sent, the handler returns the generic VALIDATION_ERROR envelope — fine UX-wise, but the same wrapping happens to all structured errors (see critical above)."
+      },
+      {
+        "endpoint": "POST /api/auth/v2/register/start",
+        "issue": "Legacy /api/auth/register only enforces len(password) >= 6 (no complexity rules). Old clients can still create weak passwords while v2 enforces 5 rules — divergent policy that may surprise operations later. Consider routing legacy register through the v2 validator."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Register → password live-indicator",
+        "issue": "Frontend cannot reliably highlight WHICH rule failed because backend `failed[]` array is stripped by the global error handler. If the live indicator works today it's only via client-side regex; the API contract documented in auth_v2.py is not actually deliverable.",
+        "affected_testIDs": ["password-input", "password-rule-length", "password-rule-upper", "password-rule-lower", "password-rule-digit", "password-rule-special"]
+      },
+      {
+        "flow": "Verify email → 'X tries left' message",
+        "issue": "remainingAttempts is stripped by the global handler; the screen cannot show how many tries remain.",
+        "affected_testIDs": ["verify-code-input", "verify-error-message"]
+      },
+      {
+        "flow": "Verify email → resend countdown timer",
+        "issue": "retryInSeconds is stripped, so the client falls back to a static 60s timer and may de-sync from the server's actual cooldown.",
+        "affected_testIDs": ["resend-button", "resend-timer"]
+      }
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "passed_tests": [
+    "POST /v2/register/start happy path → 200, devCode (6 digits) + verificationId + maxAttempts=5",
+    "POST /v2/register/start weak password → 400",
+    "POST /v2/register/start invalid email → 400",
+    "POST /v2/register/start missing firstName → 400",
+    "POST /v2/register/start with existing email (admin@autoservice.com) → 409",
+    "POST /v2/register/verify with correct devCode → 200, accessToken + user{email,role,id} + activeAccount, emailVerified=true",
+    "POST /v2/register/verify with wrong code → 400",
+    "POST /v2/register/verify 6th wrong attempt → 429 lockout",
+    "POST /v2/register/verify missing fields → 400",
+    "POST /v2/register/verify unknown verificationId → 404",
+    "POST /v2/register/resend immediately after start → 429 (cooldown enforced)",
+    "POST /v2/register/resend missing verificationId → 400",
+    "JWT from /v2/register/verify accepted by GET /api/auth/me (200, returns user + activeAccount)",
+    "Legacy POST /api/auth/login (admin@autoservice.com / Admin123!) → 200, role=admin (no regression)",
+    "Legacy POST /api/auth/register → 200 + accessToken (no regression)",
+    "TTL index on email_verifications.expiresAt with expireAfterSeconds=0 exists",
+    "POST /api/auth/google/session with bogus token → 401",
+    "POST /api/auth/google/session with missing token → 400"
+  ],
+  "xfailed_tests_documenting_bug": [
+    "WEAK_PASSWORD code + failed[] should be reachable to the client (currently stripped)",
+    "INVALID_CODE code + remainingAttempts should be reachable to the client (currently stripped)",
+    "COOLDOWN code + retryInSeconds should be reachable to the client (currently stripped)"
+  ],
+  "test_report_links": [
+    "/app/backend/tests/test_auth_v2.py",
+    "/app/test_reports/pytest/auth_v2.xml"
+  ],
+  "action_items": [
+    "Fix the global http_exception_handler at /app/backend/server.py:884-893 so it PRESERVES extra fields from a dict detail (merge structured detail into envelope, e.g. `{...norm, code: detail.get('code', norm.code), details: {k:v for k,v in detail.items() if k != 'message'}}`). Without this fix the auth_v2 error contract documented in /app/backend/app/system/auth_v2.py is undeliverable.",
+    "Alternative quick fix (scoped to auth_v2 only): change auth_v2.py to raise `HTTPException(400, {'error': True, 'code': 'WEAK_PASSWORD', 'message': 'Password too weak', 'details': {'failed': failed}})` — that shape passes through the existing handler unchanged. Same for INVALID_CODE / TOO_MANY_ATTEMPTS / COOLDOWN / EXPIRED.",
+    "Verify the frontend register.tsx and verify-email.tsx actually consume the structured codes once the handler is fixed (e.g. show 'X tries left', display the live password rule strip from server feedback, sync the resend timer with retryInSeconds).",
+    "Consider aligning legacy /api/auth/register password policy with v2 (currently only ≥6 chars vs v2's 5-rule policy)."
+  ],
+  "critical_code_review_comments": [
+    "server.py:884-893 — http_exception_handler silently drops structured detail. This is the root cause of the contract gap and should be the single fix.",
+    "auth_v2.py is otherwise solid: codeHash via bcrypt, TTL index idempotent, attempts counter incremented atomically, resend cooldown enforced, JWT minted via shared issue_account_jwt (same envelope as legacy login).",
+    "auth_v2.py:158 — devCode is returned in dev mode by env-flag AUTH_V2_DEV_MODE=1 (default). Confirm this flag is FALSE in production env before launch."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_auth_v2.py (new file — 20 pytest cases)"
+  ],
+  "success_rate": {
+    "backend": "100% (17/17 functional tests passed) + 3 xfail tests that document the structured-error stripping bug",
+    "frontend": "N/A (backend-only testing as requested)"
+  },
+  "seed_data_creation": "Each test class generates fresh `test_<tag>_<uuid>@example.com` users via /v2/register/start. Verified-path tests create real users in db.users — cleanup not performed (low blast radius, naming prefixed with `test_`). admin@autoservice.com / Admin123! used read-only for the conflict-409 test and the legacy regression test.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run the full suite with `pytest /app/backend/tests/test_auth_v2.py -v`. If main agent fixes the global http_exception_handler to merge structured detail, the 3 xfail tests should flip to PASS — change `@pytest.mark.xfail(strict=True)` decorators to plain tests and re-run. The pytest fixture `s` is module-scoped and shares a requests.Session, so resend cooldown tests intentionally hit /resend right after /start to assert the 429.",
+  "rca_of_issue": "RCA — `http_exception_handler` in server.py:884-893 receives `exc.detail = {'code': 'WEAK_PASSWORD', 'failed': [...]}`. The `if body.get('error') is True` guard is False (we never set 'error'), so it falls into the else branch where `msg = body.get('message')` returns None, then `payload = _normalize_error(exc.status_code, msg or '')` builds a fresh envelope using only the status code mapping — the original `code` and the `failed` / `remainingAttempts` / `retryInSeconds` fields are silently dropped. Mitigation: change the else branch to merge structured fields, e.g. `payload = _normalize_error(exc.status_code, body.get('message') or '', code=body.get('code'), details={k:v for k,v in body.items() if k not in ('message','code')})`."
+}

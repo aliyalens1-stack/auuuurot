@@ -1,0 +1,42 @@
+{
+  "summary": "Tested partner-register + admin partner-verifications backend (12 pytest cases) and frontend (Expo web). Backend: 12/12 passed (all kinds, validation, duplicate 409, list/get/approve/reject/repeat-decision 400, me/status, auth gate). Frontend partner-register: full UI flow works end-to-end — all 14 testIDs present, 40 city chips loaded from /api/cities, Leaflet MapLocationPicker renders with marker, form submission succeeds and success screen shows organizationId. Frontend admin/partner-verifications: tabs (pending/approved/rejected) render correctly and switch, but cards never appear after admin login because authenticated admin requests to /api/admin/partner-verifications/ return 401 → auto-logout. Could not reach approve/reject buttons or reject modal in UI.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Admin → /admin/partner-verifications listing",
+        "issue": "After successful login as admin@autoservice.com (AuthContext logs 'Login complete, user: admin@autoservice.com mode: admin'), the page request to GET /api/admin/partner-verifications/?status=pending returns 401 Unauthorized which triggers the global axios 401 interceptor → auto-logout. Backend accepts the same admin JWT in pytest (12 tests pass), so root cause is in the frontend: the shared axios instance in src/services/api.ts has no request interceptor attaching the bearer token from AsyncStorage. AuthContext must be expected to set api.defaults.headers.common['Authorization'] after login, but evidently it is not being set (or is cleared) by the time partnerVerificationsApi.list() fires. Also seen: two 403s right after login on other admin endpoints — suggests the same missing Authorization header issue is broader than this screen.",
+        "affected_testIDs": ["admin-verif-card-*", "admin-verif-approve-*", "admin-verif-reject-*", "admin-verif-reject-note", "admin-verif-reject-confirm"]
+      }
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_partner_verifications_flow.py",
+    "/app/test_reports/pytest/partner_verifications_flow.xml"
+  ],
+  "action_items": [
+    "Investigate why admin JWT is not being attached to /api/admin/partner-verifications/* requests from the frontend (likely missing axios request interceptor reading token from AsyncStorage, or AuthContext setting api.defaults.headers.common['Authorization'] is not running for this screen). Backend works fine with Bearer token — confirmed via pytest.",
+    "After fixing auth integration, re-test approve/reject UI flows including the reject modal (admin-verif-reject-note + admin-verif-reject-confirm) and tab data hydration."
+  ],
+  "critical_code_review_comments": [
+    "src/services/api.ts has no request interceptor attaching Authorization header; all authenticated calls rely on AuthContext mutating api.defaults externally. This is fragile and likely the cause of the admin-verifications 401."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_partner_verifications_flow.py (new)"
+  ],
+  "success_rate": {
+    "backend": "100% (12/12)",
+    "frontend": "50% — partner-register fully works; admin/partner-verifications renders shell but auth integration broken, cannot exercise approve/reject from UI"
+  },
+  "seed_data_creation": "Backend tests created ~10 TEST_Partner_* organizations + verification_queue entries (some pending, one approved, one rejected). They remain in DB and are visible via authenticated GET /api/admin/partner-verifications/?status=pending (verified directly via pytest).",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend endpoints all verified working via /app/backend/tests/test_partner_verifications_flow.py. Set EXPO_PUBLIC_BACKEND_URL before pytest. Admin login at /login: there are TWO 'Sign in' nodes — use the last (button) one via page.query_selector_all('text=\"Sign in\"')[-1] or get_by_role('button', name='Sign in'). After fixing admin Authorization header attachment, retest approve/reject UI: rejects[0] → modal → fill admin-verif-reject-note → click admin-verif-reject-confirm; verify card disappears. Existing pending applications are present in DB ready for UI consumption.",
+  "rca_of_issue": "Admin UI 401: src/services/api.ts (axios instance) defines only a response interceptor (auto-logout on 401) but no request interceptor that pulls a token from AsyncStorage. If AuthContext is responsible for setting api.defaults.headers.common['Authorization'] after login, that side-effect is evidently missing (or being reset). Reproduction: open https://expo-development.preview.emergentagent.com/login, login as admin@autoservice.com / Admin123! (click the BUTTON-variant 'Sign in', not the heading), then navigate to /admin/partner-verifications — network panel shows GET /api/admin/partner-verifications/?status=pending → 401, console emits '401 Unauthorized - Auto logout'. Mitigation: add an axios request interceptor in src/services/api.ts that reads the token from AsyncStorage and sets config.headers.Authorization = `Bearer ${token}` for every request (or fix the AuthContext path that is supposed to mutate api.defaults)."
+}

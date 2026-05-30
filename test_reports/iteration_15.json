@@ -1,0 +1,45 @@
+{
+  "summary": "Marketplace refactor (monolithic 740-line index.tsx → modular components) validated end-to-end. Backend 8/8 PASS — guest POST blocked (401), authed POST works (200), public feed/stats/categories all 200 without auth, and the NEW server-side budget min/max auto-swap is confirmed: {min:200,max:50} returns {min:50,max:200}. Frontend 100% PASS — home tab no longer shows 'Мои заявки на бирже' duplicate (only 'Services marketplace' + 'Map' tiles), home-svc-marketplace tile opens /service-marketplace, all 11 marketplace testIDs render (tabs, sort chips, filters, categories), AuthGateModal opens on '+' as guest with Log in / Register / Cancel, MineAuthGate shows Log in / Register / Browse public link.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {
+        "component": "auto-request/_internal/* and inspector/inspection/_internal/*",
+        "issue": "Pre-existing cosmetic Expo Router warnings: 'Route ./auto-request/_internal/*.tsx is missing the required default export'. Helper modules under app/ are treated as routes. Move to /src or rename folder out of routes."
+      },
+      {
+        "component": "global",
+        "issue": "Pre-existing deprecation warning: '\"shadow*\" style props are deprecated. Use \"boxShadow\"'."
+      },
+      {
+        "component": "expo-av",
+        "issue": "Pre-existing deprecation: expo-av deprecated, will be removed in SDK 54 — migrate to expo-audio/expo-video."
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_marketplace_auth_gate.py",
+    "/app/test_reports/pytest/marketplace_auth_gate_iter15.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "router_customer.py L77-83: NEW server-side budget min/max swap is correct — if both present and min>max, swap. Combined with min>=meta['min_budget'] floor at L84. Good defensive normalization matching frontend contract.",
+    "Refactor split is clean: /app/frontend/app/service-marketplace/index.tsx is now a thin orchestrator pulling MarketplaceHeader, MarketplaceTabs, MarketplaceFilters, CategoryRow, RequestCard, StatsHero, EmptyStates, PublishSuccessModal, AuthGateModal + hooks (useMarketplaceFeed, useTimeAgo). No file >700 lines. DRY respected. testIDs preserved through refactor.",
+    "Cosmetic only: _internal helper folders inside app/ still trip Expo Router 'missing default export' warnings — not introduced by this iteration but worth a cleanup pass."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_marketplace_auth_gate.py (strengthened test_create_budget_swapped_no_crash → now asserts {min:200,max:50} returns exactly {min:50,max:200})"
+  ],
+  "success_rate": {"backend": "100% (8/8)", "frontend": "100% (all critical flows OK)"},
+  "seed_data_creation": "Module-scoped fixture created 2 TEST_-prefixed service requests via customer@test.com (TEST_marketplace_auth_gate, TEST_budget_swap); cleanup cancels both at module teardown.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login response key is `accessToken`. Frontend env var is EXPO_PUBLIC_BACKEND_URL. Guest path from / → Continue as guest → /city-select?redirect=%2F(tabs) → tap Berlin → lands on home tab. Home shows 2-tile row [Services marketplace | Map] (the old 'Мои заявки на бирже' tile is removed). Marketplace screen: header reads 'Marketplace' / 'All open requests on the marketplace'. All testIDs documented in iter14 still work after refactor. Backend now auto-swaps inverted budget ranges in router_customer.py L77-83.",
+  "rca_of_issue": "N/A — refactor verification iteration. Both requested deliverables verified: (1) monolithic index.tsx successfully decomposed into modular components without behavior regression, (2) stale 'Мои заявки на бирже' duplicate CTA removed from home tab. Bonus: backend now also enforces budget min/max ordering (closes the iter14 minor finding)."
+}

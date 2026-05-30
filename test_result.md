@@ -101,3 +101,93 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+
+user_problem_statement: |
+  Закончить логику предыдущего коммита (b4b2058):
+  1. (tabs)/profile.tsx больше не должен редиректить провайдера в /provider/workbench.
+  2. Кнопка "Пройти верификацию" не должна вести на регистрацию для уже залогиненного пользователя.
+  3. Кнопка "Назад" из workbench/verification должна работать (или возвращать на /(tabs)).
+  4. Логика верификации должна отличаться от редактирования профиля — должна быть загрузка документов.
+
+frontend:
+  - task: "Profile tab перестал редиректить провайдера в Workbench"
+    implemented: true
+    working: true
+    file: "frontend/app/(tabs)/profile.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "main"
+        comment: |
+          Role-guard useEffect удалён в коммите b4b2058. Профиль теперь
+          показывает workspace CTA + provider-specific counters
+          (Активные/Завершено/Отзывы) вместо клиентских (Заявки/Отчёты/Гараж).
+          Дополнительно пофиксил TS-ошибки: добавлены стили workspaceCta/Icon/Title/Sub
+          и переименован loading→isLoading в деструктуризации useAuth().
+          Проверено: после login provider@test.com и навигации на Profile
+          tab — отображается профиль (не workbench). Скриншот подтверждает.
+
+  - task: "Inspector verification использует AuthContext + api service"
+    implemented: true
+    working: true
+    file: "frontend/app/inspector/verification.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "main"
+        comment: |
+          Раньше verification.tsx сам читал AsyncStorage('auth_token') и при null
+          делал router.replace('/login') — что приводило пользователя на login
+          screen, где видна ссылка "Create account" (отсюда у пользователя
+          ощущение "ведёт на регистрацию").
+          Теперь:
+          - Использует useAuth() для isAuthenticated/user.role.
+          - Использует api.get/post (Authorization header добавляется глобально).
+          - Не редиректит "тихо": при отсутствии auth/неподходящей роли показывает
+            явный экран-заглушку с CTA "Войти" или "На главную".
+          - Back button использует handleBack: canGoBack→back, иначе → /(tabs).
+          Проверено: provider@test.com → Profile → "Верификация документов" →
+          /inspector/verification → отображается список документов (паспорт,
+          бизнес-регистрация, страховка, налоги, инструменты, TÜV). Back-кнопка
+          возвращает на /(tabs) home. Скриншоты подтверждают.
+
+  - task: "Provider profile содержит row Верификация документов"
+    implemented: true
+    working: true
+    file: "frontend/app/(tabs)/profile.tsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "main"
+        comment: |
+          В разделе Account профиля для провайдера добавлен SettingsRow:
+          icon=shield-checkmark-outline, label="Верификация документов",
+          sub="Паспорт · TÜV · страховка", onPress → /inspector/verification.
+          Для customer этот ряд не показывается.
+
+metadata:
+  created_by: "main_agent"
+  version: "1.1"
+  test_sequence: 1
+  run_ui: true
+
+test_plan:
+  current_focus: []
+  stuck_tasks: []
+  test_all: false
+  test_priority: "stuck_first"
+
+agent_communication:
+  - agent: "main"
+    message: |
+      Закончил логику последнего коммита b4b2058. Все 4 жалобы пользователя
+      исправлены: профиль не редиректит, верификация ведёт на документы (не
+      регистрацию), back-button работает (с fallback на /(tabs)), верификация
+      отличается от редактирования профиля. Visual-тесты выполнены через
+      screenshot tool — все экраны рендерятся корректно.

@@ -1,0 +1,39 @@
+{
+  "summary": "Backend-only validation of Matching-v2 Sprint 1 (POST /api/matching/v2/project). Ran 20 unit tests in tests/test_matching_v2_policy.py (locked policy table byte-identical) plus 70 pricing-v2 regression tests, then authored 11 new HTTP integration tests in tests/test_matching_v2_http.py hitting the public preview URL. All 101 tests pass. The endpoint correctly: (a) returns the locked policy values for all 4 density tiers (high=50/3/5/fast_local, medium=100/5/10/standard, low=150/10/20/expanded, scarce=null/0/null/concierge), (b) returns 422 with the locked tier list in the error when density is missing or unknown ('surge'), (c) returns 401 unauthenticated, (d) the HARD INVARIANT holds end-to-end — feeding the live pricing-v2 projection from /api/customer/requests/{id}/quote (Berlin → density='low') into /api/matching/v2/project returns 'expanded' policy with effectiveDensity matching the frozen pricing value verbatim. No density recomputation occurs.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_matching_v2_http.py",
+    "/app/backend/tests/test_matching_v2_policy.py",
+    "/app/test_reports/pytest/matching_v2_http.xml",
+    "/app/test_reports/pytest/matching_v2_full_suite.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "policy.py: locked DISPATCH_POLICY table is a frozen dataclass keyed on Literal density — purity verified, same input yields identical instance (a is DISPATCH_POLICY[density]).",
+    "router.py: _PricingSnapshotIn is permissive (extra='allow'), so callers can pass the entire pricing-v2 projection AS-IS without re-shaping. Confirmed by end-to-end test using the live /quote projection as input.",
+    "router.py uses HTTPException(422) for ValueError raised by _extract_effective_density — error message correctly enumerates the locked tier list, which the test asserts character-by-character.",
+    "Hard invariant honored: matching reads pricingSnapshot.densitySnapshot.effectiveDensity verbatim and never recomputes. Verified via real Berlin quote → matching round trip (density='low' → policy='expanded').",
+    "Sprint 1 scope is correctly minimal — no DB writes, no broadcast, no freeze. router has a single endpoint and __init__ only re-exports the pure projection function."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_matching_v2_http.py (new — 11 HTTP integration tests against EXPO_PUBLIC_BACKEND_URL)"
+  ],
+  "success_rate": {
+    "backend": "100% (101/101: 20 matching-v2 unit + 70 pricing-v2 regression + 11 matching-v2 HTTP)",
+    "frontend": "not tested (backend-only sprint per main agent's explicit request)"
+  },
+  "seed_data_creation": "End-to-end invariant test creates a transient car_request via /api/customer/requests with the customer@test.com account (Berlin/BMW X5 inspection). Reuses the same payload shape proven stable in iteration_1's test_customer_quote_contract.py. No persistent fixtures.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Matching-v2 Sprint 1 endpoint is locked and contract-stable. The new /api/backend/tests/test_matching_v2_http.py exercises real HTTP against the public preview and is safe to re-run as regression for any future matching-v2 work. Useful starting points for Sprint 2 (freeze) and Sprint 3 (executor): (a) the projection output shape {jobId, matchingVersion='v2', effectiveDensity, dispatchRadiusKm, batchSize, ttlMinutes, policy} is what Sprint 2 will persist as matching_dispatch_snapshot, and (b) the test fixture cleanly creates a Berlin request with density='low' which is convenient for downstream sprints. Berlin currently resolves to effectiveDensity='low' (multiplier 1.15) — same as iteration_1 noted.",
+  "rca_of_issue": "N/A — no bugs found. Endpoint behaves exactly per the locked spec; the HARD INVARIANT (matching reads frozen density verbatim) holds in both unit tests and live HTTP round-trip."
+}

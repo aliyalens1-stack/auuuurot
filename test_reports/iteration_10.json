@@ -1,0 +1,72 @@
+{
+  "summary": "Sprint 3A Escrow & Monetization Core — full backend regression. 29/30 passed, 1 intentional skip. All happy-path + edge cases verified end-to-end against the live backend URL.",
+  "scope": "backend only (mobile skip per request)",
+  "tests_executed": {
+    "total": 30,
+    "passed": 29,
+    "failed": 0,
+    "skipped": 1,
+    "skipped_reason": "stranger-release 403 — cannot fabricate truly unrelated user with active token in this environment; provider-as-receiver allowed path already covered positively."
+  },
+  "verified_endpoints": [
+    "POST /api/service-requests/{id}/accept-bid → creates service_payment(status=pending, commissionPct=12, commissionAmount=24, providerPayout=176, currency=EUR), request → awaiting_payment, paymentId set, checkoutUrl=https://checkout.stripe.com/mock/cs_mock_*; bid response has NO providerPhone/providerEmail",
+    "POST /api/service-payments/{id}/checkout → idempotent (reused=true), 403 for provider/non-owner",
+    "POST /api/service-payments/{id}/_mock-pay → payment paid, request paid; 409 on released",
+    "POST /api/service-requests/{id}/complete → status completed by customer",
+    "POST /api/service-payments/{id}/release → 400 before complete, 200 after; payment.status=released, request.status=released",
+    "POST /api/payments/webhook/stripe → payment_intent.succeeded resolves by metadata.paymentId and flips payment→paid + request→paid; unknown payment returns 200 matched=false",
+    "GET /api/service-payments/me → returns rows for customer and for provider (as receiver)",
+    "GET /api/service-payments/{id} → owner/provider/admin allowed",
+    "GET /api/provider/subscriptions/plans → starter/pro/fleet, prices 29/79/199 EUR, boosts 1.05/1.15/1.30, radii 10/25/50 km",
+    "POST /api/provider/subscriptions/subscribe → 403 admin, 403 customer, 200 provider (pending_payment + checkoutUrl), 409 on duplicate active",
+    "POST /api/provider/subscriptions/{id}/_mock-activate → status=active, currentPeriodStart/End populated (+30d)",
+    "GET /api/provider/subscriptions/me → returns active sub + plan metadata (key=pro, rankBoost=1.15)",
+    "POST /api/provider/subscriptions/cancel → cancels active",
+    "GET /api/admin/revenue/dashboard → admin only, contains grossRevenue/platformCommission/providerPayoutTotal/pendingEscrow{amount,count}/releasedPayouts{amount,count}/subscriptions{mrr,arr,activeTotal,byPlan}/byCategory/byCity/funnel; customer → 401/403",
+    "Ranking with PRO sub: GET /api/service-requests/{id} returns bid.subscriptionBoost=1.15 and scoreBreakdown.subscriptionBoost=1.15",
+    "Idempotency: re-accept-bid on awaiting_payment → 400; release without completed → 400; mock-pay on released → 409",
+    "Regression: GET /api/service-requests/categories, /me marketplace endpoints still 200"
+  ],
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "TestEscrowFlow.test_release_403_for_stranger",
+        "issue": "Stranger-release 403 path not directly asserted (no third-party non-related user in seed); positive provider-as-receiver path covered. Recommend adding a seeded unrelated provider user fixture to assert 403 explicitly."
+      },
+      {
+        "endpoint": "POST /api/payments/webhook/stripe",
+        "issue": "Webhook verify in mock-gateway accepts any payload (signature optional). This is expected per design but should be highlighted: in production, plug STRIPE_WEBHOOK_SECRET + stripe.Webhook.construct_event in gateway.verify_webhook before going live."
+      },
+      {
+        "endpoint": "/api/admin/revenue/dashboard",
+        "issue": "pendingEscrow uses status=paid without period filter (cumulative). Other metrics filter by paidAt within period_days. Intentional? Document explicitly so admins reading dashboard don't misinterpret 'pendingEscrow' as period-bounded."
+      }
+    ]
+  },
+  "frontend_issues": null,
+  "critical_code_review_comments": [
+    "router_subscriptions._provider_only allows roles {provider_owner, inspector, provider} — verify that auth/login for provider@test.com returns one of these (currently passes, but document explicitly so future role rename doesn't silently break subscriptions).",
+    "MockGateway.verify_webhook returns verified=True for ANY headers/payload (including missing signature). Before switching to real Stripe, ensure callsite reads `verified` flag or that StripeGateway raises on invalid signature.",
+    "create_payment_for_bid uses `bid.price` (int) — confirm price truncation for non-integer EUR amounts is acceptable (commissionAmount/providerPayout are rounded to 2dp, but gross is int).",
+    "Admin dashboard pendingEscrow aggregation is NOT filtered by period_days while other aggregations are. Confirm this is intentional."
+  ],
+  "test_report_links": [
+    "/app/backend/tests/test_sprint3a_escrow.py",
+    "/app/test_reports/pytest/sprint3a_escrow.xml"
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_sprint3a_escrow.py (new)"
+  ],
+  "action_items": [
+    "(Optional) Add a separate seeded provider user for explicit stranger-403 release coverage.",
+    "(Optional, pre-prod) Document & wire real Stripe webhook signature verification in MockGateway → StripeGateway transition.",
+    "(Optional) Clarify or fix admin dashboard pendingEscrow being period-unbounded vs other period-bounded metrics."
+  ],
+  "success_rate": {"backend": "100% (29/29 passed; 1 intentional skip)", "frontend": "n/a"},
+  "seed_data_creation": "Test fixtures created TEST_-prefixed service_requests, bids, payments, and a PRO subscription for provider@test.com. Cleanup test at end cancels the active PRO subscription so reruns are idempotent.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Reuse /app/backend/tests/test_sprint3a_escrow.py for any escrow regression. Test file is self-contained and idempotent (login per module, cleanup at end). Run: EXPO_PUBLIC_BACKEND_URL=<url> pytest backend/tests/test_sprint3a_escrow.py -v",
+  "mocked_apis_confirmed": ["Stripe checkout (MockGateway, returns cs_mock_*)", "Stripe webhook verification (mock trusts payload)", "All checkout/payment/subscription flows use MockGateway — production toggle prepared in gateway.get_gateway()"]
+}

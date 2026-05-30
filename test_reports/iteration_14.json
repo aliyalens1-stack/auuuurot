@@ -1,0 +1,48 @@
+{
+  "summary": "Service Marketplace auth-gate rewrite tested end-to-end (backend + frontend). Backend 7/8 passing — guest correctly blocked on POST and /me (401), public endpoints (/marketplace/feed, /feed/stats, /categories) all 200 without auth, authed customer can create & retrieve requests. Frontend: guest lands on unified Marketplace screen with 'All requests' tab active, can browse public feed (1 sample request visible), 'Mine' tab shows auth-gate (Log in/Register/Browse), '+' create button shows 'Account required' modal (Log in/Register/Cancel) without navigating away. Filter chips (Smart/Newest/Budget/Berlin/Urgent/Emergency) and category row (9 categories) render without overlap and scroll horizontally. Card budget shows '€50 — €200' (min ≤ max).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "POST /api/service-requests",
+        "issue": "Backend does NOT auto-swap budget min/max when min>max — accepts payload as-is ({min:200, max:50} stored verbatim). Frontend swaps before send, but a 3rd-party/API client can post inverted ranges. Recommend adding a server-side normalization (or 422) to match the frontend contract."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {
+        "component": "auto-request/_internal/* and inspector/inspection/_internal/*",
+        "issue": "Expo Router warnings: 'Route \"./auto-request/_internal/ChipRow.tsx\" is missing the required default export'. These _internal helper modules should be moved outside the app/ routes directory (e.g. src/) or excluded from Expo Router. Cosmetic warnings only — do not affect runtime."
+      },
+      {
+        "component": "global",
+        "issue": "Deprecation warning: '\"shadow*\" style props are deprecated. Use \"boxShadow\"'. Should migrate to boxShadow for RN 0.76+ web."
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_marketplace_auth_gate.py",
+    "/app/test_reports/pytest/marketplace_auth_gate.xml"
+  ],
+  "action_items": [
+    "Optional: add server-side budget min/max normalization in POST /api/service-requests to mirror the frontend auto-swap (or return 422). Currently {min:200, max:50} is accepted as-is.",
+    "Cosmetic: relocate /app/frontend/app/auto-request/_internal/ and /app/frontend/app/inspector/inspection/_internal/ helper modules out of the routes directory to suppress 'missing default export' warnings from Expo Router."
+  ],
+  "critical_code_review_comments": [
+    "router_customer.py line 141: response uses `{k: doc.get(k) for k in OWNER_REQUEST_FIELDS if k != '_id' and OWNER_REQUEST_FIELDS[k] == 1}` — this works only because OWNER_REQUEST_FIELDS is a Mongo projection dict of {field:1}. If you ever switch to an exclusion projection ({field:0}) it will silently return an empty object. Consider a typed Pydantic response model.",
+    "router_customer.py line 67-70: `customer_id = payload.get('sub') or payload.get('userId')` then `if not customer_id: raise 401` — verify_user_token already raises on missing token, so this is defence-in-depth. Good."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_marketplace_auth_gate.py (new)"
+  ],
+  "success_rate": {"backend": "87.5% (7/8)", "frontend": "100% (all critical flows OK)"},
+  "seed_data_creation": "Test created 1-2 service requests via authed customer@test.com (titled TEST_marketplace_auth_gate, TEST_budget_swap); cleanup fixture cancels them after the module runs.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login response key is `accessToken` (not `token`). Frontend backend URL env var is EXPO_PUBLIC_BACKEND_URL. Guests navigating to /service-marketplace are redirected to /city-select?redirect=%2F(tabs) first — pick 'Berlin' to land back. testIDs working: market-tab-all, market-tab-mine, market-create, mine-auth-login, mine-auth-register, mine-auth-browse, create-gate-login, create-gate-register, create-gate-close, market-sort-*, market-urgency-*, market-filter-city, market-cat-*, req-{id}.",
+  "rca_of_issue": "N/A — feature verification iteration. Original UX bugs (guest hitting login wall, broken create flow, overlapping chips, swapped budget display) are all fixed in the rewrite. Remaining edge case: server-side budget normalization missing (frontend-only)."
+}

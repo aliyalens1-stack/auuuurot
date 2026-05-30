@@ -1,0 +1,332 @@
+{
+  "generatedAt": "2026-05-19T21:37:00.733Z",
+  "rulesLocked": "COMPONENT_RENDER only; conservative; reparse-validated",
+  "totals": {
+    "filesTouched": 18,
+    "sitesMigrated": 168,
+    "hooksInserted": 1,
+    "importsInserted": 0,
+    "parseErrors": 0,
+    "abortedFiles": 0,
+    "ambiguousSeen": 58
+  },
+  "files": [
+    {
+      "file": "app/(tabs)/profile.tsx",
+      "sitesMigrated": 48,
+      "hooksInserted": [],
+      "importInserted": false,
+      "sample": [
+        {
+          "line": 198,
+          "fnName": "ProfileScreen"
+        },
+        {
+          "line": 199,
+          "fnName": "ProfileScreen"
+        },
+        {
+          "line": 200,
+          "fnName": "ProfileScreen"
+        }
+      ]
+    },
+    {
+      "file": "app/additional.tsx",
+      "sitesMigrated": 4,
+      "hooksInserted": [],
+      "importInserted": false,
+      "sample": [
+        {
+          "line": 424,
+          "fnName": "CustomerDashboard"
+        },
+        {
+          "line": 425,
+          "fnName": "CustomerDashboard"
+        },
+        {
+          "line": 426,
+          "fnName": "CustomerDashboard"
+        }
+      ]
+    },
+    {
+      "file": "app/auto-request/[id].tsx",
+      "sitesMigrated": 35,
+      "hooksInserted": [],
+      "importInserted": false,
+      "sample": [
+        {
+          "line": 471,
+          "fnName": "<anon>"
+        },
+        {
+          "line": 491,
+          "fnName": "RequestDetailScreen"
+        },
+        {
+          "line": 492,
+          "fnName": "RequestDetailScreen"
+        }
+      ]
+    },
+    {
+      "file": "app/auto-request/create.tsx",
+      "sitesMigrated": 6,
+      "hooksInserted": [],
+      "importInserted": false,
+      "sample": [
+        {
+          "line": 375,
+          "fnName": "CreateRequestScreen"
+        },
+        {
+          "line": 375,
+          "fnName": "CreateRequestScreen"
+        },
+        {
+          "line": 418,
+          "fnName": "CreateRequestScreen"
+        }
+      ]
+    },
+    {
+      "file": "app/car-selection/index.tsx",
+      "sitesMigrated": 1,
+      "hooksInserted": [],
+      "importInserted": false,
+      "sample": [
+        {
+          "line": 125,
+          "fnName": "<anon>"
+        }
+      ]
+    },
+    {
+      "file": "app/city-select.tsx",
+      "sitesMigrated": 2,
+      "hooksInserted": [],
+      "importInserted": false,
+      "sample": [
+        {
+          "line": 141,
+          "fnName": "renderItem"
+        },
+        {
+          "line": 142,
+          "fnName": "renderItem"
+        }
+      ]
+    },
+    {
+      "file": "app/inspector/inspection/[jobId].tsx",
+      "sitesMigrated": 21,
+      "hooksInserted": [],
+      "importInserted": false,
+      "sample": [
+        {
+          "line": 579,
+          "fnName": "InspectionWorkflowScreen"
+        },
+        {
+          "line": 579,
+          "fnName": "InspectionWorkflowScreen"
+        },
+        {
+          "line": 603,
+          "fnName": "InspectionWorkflowScreen"
+        }
+      ]
+    },
+    {
+      "file": "app/messages.tsx",
+      "sitesMigrated": 1,
+      "hooksInserted": [],
+      "importInserted": false,
+      "sample": [
+        {
+          "line": 137,
+          "fnName": "<anon>"
+        }
+      ]
+    },
+    {
+      "file": "app/notifications.tsx",
+      "sitesMigrated": 1,
+      "hooksInserted": [],
+      "importInserted": false,
+      "sample": [
+        {
+          "line": 128,
+          "fnName": "<anon>"
+        }
+      ]
+    },
+    {
+      "file": "app/payment-success.tsx",
+      "sitesMigrated": 13,
+      "hooksInserted": [],
+      "importInserted": false,
+      "sample": [
+        {
+          "line": 174,
+          "fnName": "renderBody"
+        },
+        {
+          "line": 177,
+          "fnName": "renderBody"
+        },
+        {
+          "line": 189,
+          "fnName": "renderBody"
+        }
+      ]
+    },
+    {
+      "file": "app/provider/chat/[id].tsx",
+      "sitesMigrated": 2,
+      "hooksInserted": [],
+      "importInserted": false,
+      "sample": [
+        {
+          "line": 130,
+          "fnName": "renderMessage"
+        },
+        {
+          "line": 130,
+          "fnName": "renderMessage"
+        }
+      ]
+    },
+    {
+      "file": "app/provider/chats.tsx",
+      "sitesMigrated": 2,
+      "hooksInserted": [],
+      "importInserted": false,
+      "sample": [
+        {
+          "line": 105,
+          "fnName": "renderThread"
+        },
+        {
+          "line": 113,
+          "fnName": "renderThread"
+        }
+      ]
+    },
+    {
+      "file": "app/provider/earnings.tsx",
+      "sitesMigrated": 1,
+      "hooksInserted": [],
+      "importInserted": false,
+      "sample": [
+        {
+          "line": 101,
+          "fnName": "ProviderEarningsScreen"
+        }
+      ]
+    },
+    {
+      "file": "app/provider/inbox.tsx",
+      "sitesMigrated": 6,
+      "hooksInserted": [
+        {
+          "component": "RequestCard",
+          "atOffset": 4949
+        }
+      ],
+      "importInserted": false,
+      "sample": [
+        {
+          "line": 141,
+          "fnName": "RequestCard"
+        },
+        {
+          "line": 141,
+          "fnName": "RequestCard"
+        },
+        {
+          "line": 145,
+          "fnName": "RequestCard"
+        }
+      ]
+    },
+    {
+      "file": "app/provider/workspace/[requestId].tsx",
+      "sitesMigrated": 11,
+      "hooksInserted": [],
+      "importInserted": false,
+      "sample": [
+        {
+          "line": 457,
+          "fnName": "AddCandidateModal"
+        },
+        {
+          "line": 465,
+          "fnName": "AddCandidateModal"
+        },
+        {
+          "line": 513,
+          "fnName": "AddCandidateModal"
+        }
+      ]
+    },
+    {
+      "file": "app/service-marketplace/index.tsx",
+      "sitesMigrated": 2,
+      "hooksInserted": [],
+      "importInserted": false,
+      "sample": [
+        {
+          "line": 89,
+          "fnName": "renderItem"
+        },
+        {
+          "line": 95,
+          "fnName": "renderItem"
+        }
+      ]
+    },
+    {
+      "file": "app/service-marketplace/public/index.tsx",
+      "sitesMigrated": 8,
+      "hooksInserted": [],
+      "importInserted": false,
+      "sample": [
+        {
+          "line": 225,
+          "fnName": "renderItem"
+        },
+        {
+          "line": 247,
+          "fnName": "renderItem"
+        },
+        {
+          "line": 257,
+          "fnName": "renderItem"
+        }
+      ]
+    },
+    {
+      "file": "app/settings.tsx",
+      "sitesMigrated": 4,
+      "hooksInserted": [],
+      "importInserted": false,
+      "sample": [
+        {
+          "line": 125,
+          "fnName": "<anon>"
+        },
+        {
+          "line": 125,
+          "fnName": "<anon>"
+        },
+        {
+          "line": 134,
+          "fnName": "<anon>"
+        }
+      ]
+    }
+  ]
+}

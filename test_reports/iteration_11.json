@@ -1,0 +1,46 @@
+{
+  "summary": "Sprint 4 (Service Chat + Timeline) backend tested: 32/34 passed (94%), 1 skipped (no third-party test user for 403 case), 1 FAILED (admin strike_provider 404). Chat auto-create on payment, idempotency, anti-bypass scanner (phone DE/email/messenger_kw+call_intent/url/clean), shadow_hide effect, quick-actions auth + work_started→in_progress transition, timeline order + chat_opened dedup, admin moderation (warn/freeze/reply/full-body visibility), 401/auth gating and Sprint 3A escrow regression — ALL PASS. Single bug: POST /api/admin/service-chats/{id}/moderate {action:strike_provider} returns 404 ('Provider not found') because lookup uses chat.providerId against users.id and IDs mismatch.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "POST /api/admin/service-chats/{chatId}/moderate (action=strike_provider)",
+        "issue": "Returns 404 'Provider not found'. db.users.update_one({id: chat.providerId}) matched_count=0 — chat.providerId (= assignedProviderId, populated by accept-bid) does not align with users.id in DB. Same code path used in scanner's shadow_hide branch uses user_id from JWT.sub (works), but the admin path uses providerId from chat doc which is likely a different identifier (provider profile id vs user id).",
+        "priority": "HIGH"
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_sprint4_service_chat.py",
+    "/app/test_reports/pytest/sprint4_service_chat.xml"
+  ],
+  "action_items": [
+    "Fix strike_provider admin moderation: either (a) resolve provider user-id via users collection lookup by profile/provider-id mapping, or (b) store actual users.id in chat.providerId at chat-creation time. Verify scanner's auto-strike (`db.users.update_one({id: user_id}, $inc bypassStrikes)`) actually increments — if user_id is JWT 'sub' but users use different id key, the strike counter never grows and the 3-strike → block escalation never fires either.",
+    "Consider adding a non-participant test fixture (e.g., second test customer) to cover 403 stranger paths on /from-request and /timeline."
+  ],
+  "critical_code_review_comments": [
+    "router_admin.py L83: `admin_payload = (await request.json()) if False else {}` is dead code/placeholder — remove.",
+    "router_admin.py L122 admin_reply: parses body via raw request.json() instead of a Pydantic model; inconsistent with rest of API and skips validation.",
+    "scanner.py PHONE_RE is intentionally greedy → may shadow-hide legitimate VIN/year strings if length lands in 7-15 digits. Tests pass but worth monitoring with production telemetry.",
+    "router.py send_message: when shadow_hide triggered for CUSTOMER, the code still increments user.bypassStrikes — although the hard-block branch only checks strikes for sender_role=='provider'. OK, but consider symmetry.",
+    "timeline.py append_event dedup whitelist includes 'work_completed' — but UI / customer can legitimately trigger completed twice (provider 'completed' then customer 'confirm_completed' creates 'release_confirmed'). Dedup is correct, just verify intent."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_sprint4_service_chat.py (created)"
+  ],
+  "success_rate": {
+    "backend": "94% (32/34 passed, 1 skipped, 1 failed)",
+    "frontend": "not tested (backend-only request)"
+  },
+  "seed_data_creation": "Tests create TEST_-prefixed service_requests + bids + payments per run. No cleanup performed (per existing Sprint 3A convention); data is uniquely UID'd and won't conflict.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend URL: https://expo-dev-preview-8.preview.emergentagent.com. Run: `EXPO_BACKEND_URL=<url> pytest backend/tests/test_sprint4_service_chat.py -v`. The single failing test (`TestAdminModeration::test_moderate_strike_provider`) probes a real bug in admin moderation strike — main agent should fix the id-mapping before re-running. The skipped test for 'stranger' 403 needs a third user fixture. Anti-bypass coverage: DE phone +49 30 …, email, RU/EN call_intent+messenger combos, url-only=warn, all green.",
+  "rca_of_issue": "Root cause: ID mismatch. service_chats.providerId is sourced from service_requests.assignedProviderId (set during accept-bid in escrow router). Admin moderation strike_provider does `db.users.update_one({'id': chat.providerId})`. If assignedProviderId is stored as the provider profile id (e.g., service_providers.id) rather than the underlying users.id, the update matches 0 rows → 404. Reproduction steps in test_sprint4_service_chat.py::TestAdminModeration::test_moderate_strike_provider. Mitigation: in app/escrow/router_payments.py (or wherever accept-bid stores assignedProviderId), persist the actual users.id, OR in router_admin.py strike_provider branch resolve users.id via the provider-profile lookup before the $inc. Same fix should be applied to send_message's `db.users.update_one({id: user_id}, ...)` if user_id from JWT.sub doesn't match users.id."
+}

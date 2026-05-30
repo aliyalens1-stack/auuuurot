@@ -1,0 +1,58 @@
+{
+  "summary": "Sprint 2 — Geo Matching & Live Dispatch backend tested. 28/29 pytest cases pass (96.6%). All matching, feed, quick-bid, dispatch, heatmap, rematch, ranking, anti-bypass, permissions and Sprint 1 regression endpoints work as specified. ONE real backend bug found: POST /api/notifications/{id}/read is shadowed by an older chat-router handler that operates on the wrong Mongo collection (db.notifications instead of db.service_notifications), so service-marketplace notifications can never be marked read.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "POST /api/notifications/{id}/read",
+        "issue": "ROUTE CONFLICT. /app/backend/app/chat/router.py registers APIRouter(prefix='/api') with `@router.post('/notifications/{nid}/read')` at line 284 BEFORE service_marketplace.notifications_router is included (server.py: chat included at line 433, service_marketplace at line 528). FastAPI matches the first router → chat handler runs, queries db.notifications, returns 404 ('Notification not found') for notifications that were created by router_geo.fanout_new_request_notifications in db.service_notifications collection. Result: providers can read service_request_new notifications via GET /api/notifications/me (different path, no conflict) but CANNOT mark them as read — every POST returns 404.",
+        "priority": "HIGH"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "GET /api/notifications/me",
+        "issue": "service_marketplace notifications_router and chat_router both expose `/api/notifications` (GET list) but with different paths (`/me` vs no suffix), so they coexist. However the duplicated semantic surface (two parallel notification stacks: `db.notifications` for chat/sprint-3 vs `db.service_notifications` for sprint-2) is confusing. Consider consolidating into a single notifications module or namespace one of them under `/api/service-notifications/*` to remove the route shadowing risk."
+      },
+      {
+        "endpoint": "POST /api/provider/service-requests/{id}/quick-bid",
+        "issue": "Auto-message is hard-coded Russian ('Готов выполнить за €X, ETA Y мин.'); not internationalised. Cosmetic only."
+      },
+      {
+        "endpoint": "GET /api/admin/dispatch/heatmap",
+        "issue": "`coverage` dict uses raw city strings as keys (potential 'None' / 'unknown' bucket). Works but consider returning a list of {city, providers} like topCities for consistency."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_service_marketplace_sprint2.py",
+    "/app/test_reports/pytest/service_marketplace_sprint2.xml"
+  ],
+  "action_items": [
+    "FIX route conflict for POST /api/notifications/{id}/read. Two recommended options: (a) remove the chat-router endpoint and migrate it to read from a unified `notifications` collection that includes service_request_new docs, OR (b) namespace service-marketplace notifications under a non-colliding prefix e.g. POST /api/service-notifications/{id}/read AND GET /api/service-notifications/me. Option (b) is safer because Sprint 3 chat tests already depend on the existing chat endpoint.",
+    "(Optional) After fix, add a regression test that calls POST /api/notifications/{id}/read for both a chat-notification and a service_request_new notification within the same test run to prevent re-shadowing.",
+    "(Optional) Consider a hard guard in service_marketplace/__init__.py that raises at import-time if any path collision is detected with already-registered routes."
+  ],
+  "critical_code_review_comments": [
+    "router_geo.match_providers_for_request — base filter `categories:None` (line 137) matches providers whose 'categories' field is explicitly null (rare); harmless but `categories` is always set to [] on upsert so the `$size:0` branch already covers the 'any category' case. The None branch can be removed.",
+    "router_geo.fanout_new_request_notifications stores notifications under collection `service_notifications` but there is no TTL index — stale notifications will accumulate. Add a TTL index on `createdAt` (e.g. 30 days) in startup or a migration.",
+    "router_geo.matched_feed re-computes haversine for every doc using the provider's own coords, but the same distance is already known from match_providers_for_request and stored on `service_requests` via `matchingMeta`. Could be cached per request to save CPU at scale.",
+    "router_geo.quick_bid: line 343 falls back providerEmail to `provider_name` (which IS the email from JWT). This is fine for the 'no organization' case but means providerEmail is technically the user account email, not the org's contact email. Document or unify.",
+    "router_geo.rank_bids — `median_price = sorted(prices)[len(prices)//2]` uses a single-element index; for an even-sized list returns the higher median. Use `statistics.median` for correctness. Minor.",
+    "router_customer.create_service_request — `doc.get('matchingMeta')` returned in the response under key `matching`, but the spec says response field should be `matching`. ✓ Verified present and non-null on geo path."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_service_marketplace_sprint2.py (new — 29 pytest cases covering all Sprint 2 spec items + Sprint 1 regression)"
+  ],
+  "success_rate": {"backend": "96.6% (28/29)", "frontend": "n/a (backend-only request)"},
+  "seed_data_creation": "Test created 4 TEST_-prefixed service_requests in db.service_requests (1 tow Berlin geo, 1 wash Berlin, 1 tow Berlin fallback no-coords, 1 tow Berlin offline-check), 1 quick-bid in db.service_bids, and N service_request_new notifications in db.service_notifications fanned out to the test provider. provider_locations record for provider@test.com was set to Berlin (52.520, 13.405) radius 30km categories=[tow,repair] online=true.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Sprint 2 backend module is at /app/backend/app/service_marketplace/router_geo.py. All endpoints work EXCEPT mark-read which is hijacked by chat/router.py (line 284, prefix='/api'). Reusable regression suite at /app/backend/tests/test_service_marketplace_sprint2.py. Run with: `pytest backend/tests/test_service_marketplace_sprint2.py -v`. JWT login: POST /api/auth/login returns {accessToken}. Provider role JWT has role='provider_owner' kind='inspector' — router_geo._provider_only accepts both. Geo coords used in tests: Berlin center (52.520,13.405), near (52.516,13.388) ~1.5km away. After mark-read fix, only that single test needs to be re-run.",
+  "rca_of_issue": "Reproduction: 1) Login as provider, POST /api/provider/location with Berlin coords. 2) Login as customer, POST /api/service-requests with location.lat/lng in Berlin → matching creates a service_notifications doc for the provider. 3) GET /api/notifications/me as provider → notification visible (200 OK, served by service_marketplace.notifications_router because path `/me` does not collide). 4) POST /api/notifications/{id}/read as provider → 404 'Notification not found'. Root cause: app/chat/router.py defines @router.post('/notifications/{nid}/read') with APIRouter(prefix='/api'), included into FastAPI app at server.py line 433 — BEFORE app.include_router(service_marketplace_notifications_router) at line 528. FastAPI evaluates routes in registration order; the chat handler matches first, queries db.notifications (wrong collection), finds nothing, raises 404. Mitigation: namespace one collection's endpoint, OR move service_marketplace notifications include BEFORE chat router (works only if path patterns differ enough — they don't here, since both register identical paths), OR consolidate into a single notifications module that reads from both collections. Recommended: change service_marketplace endpoint to /api/service-notifications/{id}/read + corresponding /api/service-notifications/me, and update mobile/admin clients."
+}

@@ -1,0 +1,32 @@
+{
+  "summary": "Wave 2 Marketplace Supervision — backend regression PASS. 34/35 tests passed, 1 skipped (TestBoostChronology::test_existing_if_any — no boost_purchases seeded, expected; the 404 path was still verified). All 4 new endpoints work: GET /api/admin/bids (status filters active|accepted|withdrawn|expired|suspicious|all + request_id + provider_slug + pagination), GET /api/admin/auto-bid/decisions (outcome filters all|applied|won|lost|skipped + provider_slug; returns empty decisions+rules=0 as expected since substrate is empty), GET /api/admin/boost/purchases/{id}/chronology (404 on unknown id), GET /api/admin/zones/operations (Berlin/Hamburg/München/Frankfurt by default + custom cities, all expected fields present, healthScore deterministic enum). Sprint 22 regression endpoints still healthy: provider bids list, request bids list, force-withdraw 404 path, quick-request list, boost purchases list, boost rules list, boost disable provider, refund 404, zone auction GET, zone auction force-resolve 404. Auth gate works (401 without bearer token). Smoke OK: /api/health 200, /api/admin/dashboard 200. No FROZEN modules were touched.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_wave2_marketplace_supervision.py",
+    "/app/test_reports/pytest/wave2_marketplace_supervision.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "marketplace_oversight.py is 607 lines — approaching the 700-line split threshold; consider splitting Wave-2 cross-cutting views into their own submodule before adding more.",
+    "list_bids_flat: when status=='suspicious' is requested, the heuristic is computed over the already-paginated `bids` slice, then total still equals the unfiltered count from service_request_bids. So the returned `bids` may be << `total`; UI should treat suspicious-mode total as an approximation (not a hard bug, just a contract nuance worth documenting).",
+    "list_auto_bid_decisions: variable `q` is shadowed in the legacy quotes comprehension inside list_bids_flat (loop var named `q` overrides the outer query dict `q` after the comprehension). Harmless because outer `q` is no longer used after that point, but worth renaming to avoid future foot-guns.",
+    "zone_operations_overview: city matching uses {city|cityName|cityNorm}; cityNorm comparison is .lower() — Munich vs München normalised to 'münchen' / 'munich' may mismatch depending on how providers stored it. Confirm seed data normalisation is consistent.",
+    "_zone_health_score never returns 'ok' (only dead/weak/healthy). The docstring/contract says 'dead/weak/ok/healthy'. Either add an 'ok' band or update the docstring."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "N/A (backend only)"},
+  "seed_data_creation": "None. Tests are read-only on data and use idempotent admin endpoints (force-withdraw/refund on non-existent ids return 404, boost disable on unknown provider returns rulesAffected=0).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Test file: /app/backend/tests/test_wave2_marketplace_supervision.py is reusable as a regression suite for app/admin/marketplace_oversight.py. Substrate is currently empty for boost_purchases (1 test skipped) and boost_auto_bid_rules (auto-bid decisions returns empty list with rulesTotal=0). If main agent seeds these collections, the skip will turn into a real assertion and decisions list will populate — re-run the same file.",
+  "rca_of_issue": "N/A — no failures."
+}

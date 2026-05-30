@@ -1,0 +1,229 @@
+{
+  "ts": "2026-05-15T20:42:04.235504+00:00",
+  "scale": {
+    "inspectors_available": 3000,
+    "customers_available": 50000,
+    "iterations": 500,
+    "concurrency": 50
+  },
+  "outcomes": {
+    "no_inspector_token": 22,
+    "ok": 368,
+    "checkout_failed": 7,
+    "no_customer_token": 34,
+    "report_failed": 17,
+    "approve_failed": 7,
+    "request_failed": 31,
+    "accept_failed": 8,
+    "no_credits": 3,
+    "claim_failed": 1,
+    "no_matching_job": 2
+  },
+  "success_rate_pct": 73.6,
+  "wall_clock_s": 296.1,
+  "throughput_req_per_s": 1.69,
+  "ops": {
+    "admin.approve": {
+      "total": 383,
+      "ok": 376,
+      "err": 7,
+      "rate_pct": 98.2,
+      "p50_ms": 1454.5,
+      "p95_ms": 4050.3,
+      "p99_ms": 7053.1,
+      "max_ms": 8692.1,
+      "samples": [
+        "EXC: RemoteProtocolError",
+        "EXC: RemoteProtocolError",
+        "EXC: RemoteProtocolError"
+      ]
+    },
+    "auth.login": {
+      "total": 926,
+      "ok": 869,
+      "err": 57,
+      "rate_pct": 93.8,
+      "p50_ms": 3891.1,
+      "p95_ms": 12420.0,
+      "p99_ms": 12494.1,
+      "max_ms": 12498.9,
+      "samples": [
+        "HTTP 401: {\"error\": true, \"code\": \"UNAUTHORIZED\", \"message\": \"Invalid credentials\", \"details\": {}}",
+        "EXC: RemoteProtocolError",
+        "EXC: RemoteProtocolError"
+      ]
+    },
+    "customer.accept": {
+      "total": 376,
+      "ok": 368,
+      "err": 8,
+      "rate_pct": 97.9,
+      "p50_ms": 2400.6,
+      "p95_ms": 6016.1,
+      "p99_ms": 7689.1,
+      "max_ms": 7946.8,
+      "samples": [
+        "EXC: RemoteProtocolError",
+        "EXC: RemoteProtocolError",
+        "EXC: RemoteProtocolError"
+      ]
+    },
+    "customer.create_request": {
+      "total": 456,
+      "ok": 425,
+      "err": 31,
+      "rate_pct": 93.2,
+      "p50_ms": 3434.7,
+      "p95_ms": 7223.3,
+      "p99_ms": 8842.1,
+      "max_ms": 9612.4,
+      "samples": [
+        "EXC: RemoteProtocolError",
+        "EXC: RemoteProtocolError",
+        "EXC: RemoteProtocolError"
+      ]
+    },
+    "inspector.arrived": {
+      "total": 400,
+      "ok": 400,
+      "err": 0,
+      "rate_pct": 100.0,
+      "p50_ms": 614.0,
+      "p95_ms": 3838.2,
+      "p99_ms": 4774.3,
+      "max_ms": 6969.6,
+      "samples": []
+    },
+    "inspector.claim": {
+      "total": 401,
+      "ok": 400,
+      "err": 1,
+      "rate_pct": 99.8,
+      "p50_ms": 1414.3,
+      "p95_ms": 3926.3,
+      "p99_ms": 4298.0,
+      "max_ms": 6033.0,
+      "samples": [
+        "EXC: RemoteProtocolError"
+      ]
+    },
+    "inspector.list_open": {
+      "total": 403,
+      "ok": 401,
+      "err": 2,
+      "rate_pct": 99.5,
+      "p50_ms": 978.2,
+      "p95_ms": 2754.9,
+      "p99_ms": 3638.8,
+      "max_ms": 4016.4,
+      "samples": [
+        "EXC: RemoteProtocolError",
+        "EXC: RemoteProtocolError"
+      ]
+    },
+    "inspector.media_photo": {
+      "total": 2000,
+      "ok": 2000,
+      "err": 0,
+      "rate_pct": 100.0,
+      "p50_ms": 457.8,
+      "p95_ms": 2154.4,
+      "p99_ms": 3404.6,
+      "max_ms": 5070.2,
+      "samples": []
+    },
+    "inspector.media_video": {
+      "total": 400,
+      "ok": 400,
+      "err": 0,
+      "rate_pct": 100.0,
+      "p50_ms": 442.5,
+      "p95_ms": 1556.9,
+      "p99_ms": 2833.5,
+      "max_ms": 3704.0,
+      "samples": []
+    },
+    "inspector.on_route": {
+      "total": 400,
+      "ok": 400,
+      "err": 0,
+      "rate_pct": 100.0,
+      "p50_ms": 732.8,
+      "p95_ms": 3587.7,
+      "p99_ms": 4778.5,
+      "max_ms": 6006.9,
+      "samples": []
+    },
+    "inspector.start_inspection": {
+      "total": 400,
+      "ok": 400,
+      "err": 0,
+      "rate_pct": 100.0,
+      "p50_ms": 720.8,
+      "p95_ms": 3213.8,
+      "p99_ms": 4534.7,
+      "max_ms": 5075.2,
+      "samples": []
+    },
+    "inspector.submit_report": {
+      "total": 400,
+      "ok": 383,
+      "err": 17,
+      "rate_pct": 95.8,
+      "p50_ms": 1893.1,
+      "p95_ms": 9462.2,
+      "p99_ms": 11734.5,
+      "max_ms": 12880.6,
+      "samples": [
+        "EXC: RemoteProtocolError",
+        "EXC: RemoteProtocolError",
+        "EXC: RemoteProtocolError"
+      ]
+    },
+    "packages.checkout": {
+      "total": 466,
+      "ok": 462,
+      "err": 4,
+      "rate_pct": 99.1,
+      "p50_ms": 773.5,
+      "p95_ms": 2593.9,
+      "p99_ms": 4053.2,
+      "max_ms": 5594.2,
+      "samples": [
+        "EXC: RemoteProtocolError",
+        "EXC: RemoteProtocolError",
+        "EXC: RemoteProtocolError"
+      ]
+    },
+    "packages.get_credits": {
+      "total": 827,
+      "ok": 822,
+      "err": 5,
+      "rate_pct": 99.4,
+      "p50_ms": 846.8,
+      "p95_ms": 2609.4,
+      "p99_ms": 3306.3,
+      "max_ms": 5766.4,
+      "samples": [
+        "EXC: RemoteProtocolError",
+        "EXC: RemoteProtocolError",
+        "EXC: RemoteProtocolError"
+      ]
+    },
+    "packages.mock_complete": {
+      "total": 462,
+      "ok": 459,
+      "err": 3,
+      "rate_pct": 99.4,
+      "p50_ms": 1008.9,
+      "p95_ms": 3226.0,
+      "p99_ms": 5632.6,
+      "max_ms": 5836.0,
+      "samples": [
+        "EXC: RemoteProtocolError",
+        "EXC: RemoteProtocolError",
+        "EXC: RemoteProtocolError"
+      ]
+    }
+  }
+}

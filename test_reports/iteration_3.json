@@ -1,0 +1,48 @@
+{
+  "summary": "Backend-only validation of Matching-v2 Sprint 2 (immutable dispatch snapshot). Ran the 12-test unit suite tests/test_matching_v2_snapshot.py — 12/12 pass (covers all 5 invariants: idempotency, pricing-version immutability bridge, byte-identical density bridge for all 4 tiers, refusal on missing/pending/density-less pricing, no recompute drift). Ran the 102-test regression bundle (snapshot + policy + pricing_v2 + pricing_projection + pricing_v2b_freeze) — 102/102 pass. Authored 9 NEW HTTP integration tests in tests/test_matching_v2_freeze_http.py hitting EXPO_PUBLIC_BACKEND_URL end-to-end. 7/9 pass. The two failures expose ONE real contract drift: the spec says '409 with code=PRICING_NOT_CONFIRMED' but the live response body is {error:true, code:'CONFLICT', message:'…pricing projection is missing…', details:{}} — the custom code is stripped by the global exception handler in server.py. The HTTP status (409) and human-readable message are correct; only the programmatic error code is wrong. All happy-path invariants verified end-to-end: customer creates request → quote → confirm → freeze returns 200 with locked policy (Berlin density='low' → policy='expanded'/radius=150/batch=10/ttl=20, status='projected'); GET returns byte-identical doc; second freeze by a DIFFERENT actor (admin) returns the same doc with createdAt+createdBy of the customer (first writer) unchanged; GET on unknown job → 404 DISPATCH_SNAPSHOT_NOT_FOUND.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "POST /api/matching/v2/freeze/{jobId}",
+        "issue": "Spec requires 409 response with code='PRICING_NOT_CONFIRMED'. Live response is HTTP 409 (correct) but body code is 'CONFLICT' (the HTTP status reason). Router correctly raises HTTPException(409, detail={'code':'PRICING_NOT_CONFIRMED','message':...}); however the global handler at server.py line 670-679 strips it. Specifically, http_exception_handler extracts only `message` from a dict-shaped exc.detail and calls _normalize_error(status_code, msg) which uses the status reason as `code`. The 'PRICING_NOT_CONFIRMED' identifier never reaches the client → clients cannot programmatically distinguish 'no pricing yet' from any other 409. Main agent's claim in the handoff note ('409 PRICING_NOT_CONFIRMED code via curl') does NOT match actual response.",
+        "priority": "HIGH"
+      }
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_matching_v2_snapshot.py (12/12 unit — all 5 invariants)",
+    "/app/backend/tests/test_matching_v2_freeze_http.py (NEW, 9 HTTP tests — 7 pass, 2 fail on the contract drift above)",
+    "/app/test_reports/pytest/matching_v2_freeze_http.xml"
+  ],
+  "action_items": [
+    "Fix server.py http_exception_handler (line 670-679) to preserve the custom `code` field when exc.detail is a dict like {'code': X, 'message': Y}. Suggested patch: when body has both 'code' and 'message', return {'error': True, 'code': body['code'], 'message': body['message'], 'details': body.get('details', {})} instead of feeding only message to _normalize_error(). This restores the PRICING_NOT_CONFIRMED contract for matching-v2 and matches what the existing _normalize_error envelope already supports for other endpoints.",
+    "Re-run /app/backend/tests/test_matching_v2_freeze_http.py — all 9 should pass once the code-stripping is fixed.",
+    "Audit other endpoints that raise HTTPException(status, detail={'code': ..., 'message': ...}) — the same drift affects every such site (e.g. confirm/freeze contracts in pricing-v2). Pricing tests likely don't catch this because they assert on status code only."
+  ],
+  "critical_code_review_comments": [
+    "snapshot.py freeze logic is correct — idempotency via $setOnInsert+upsert is the right primitive; re-read after upsert handles concurrent first-writer-wins; createdAt locked at first insert; createdBy not overwritten on later calls (verified live with customer→admin actor switch — admin's call returned the original customer's createdBy).",
+    "snapshot.py correctly refuses freeze on missing densitySnapshot — preserves the 'matching never guesses density' invariant; v1 pricing docs (no density) cannot bridge to v2 dispatch.",
+    "router.py correctly catches PricingNotConfirmedError → HTTPException(409, detail={'code': e.code, 'message': str(e)}) — the code is set correctly at this layer. The bug is solely in the global handler that flattens it.",
+    "policy.py table is locked (frozen dataclass keyed on Literal density). Verified byte-identical for all 4 tiers in both unit tests and live HTTP flow.",
+    "Sprint 2 scope is correctly minimal — no status transitions beyond 'projected', no executor, no provider selection. Matches handoff contract."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_matching_v2_freeze_http.py (NEW — 9 HTTP integration tests against EXPO_PUBLIC_BACKEND_URL: auth gating, 409 on missing/pending pricing, 200 + locked policy after confirm, GET returns frozen doc, idempotency with different actors (customer vs admin), GET unknown→404)"
+  ],
+  "success_rate": {
+    "backend": "102/102 unit+regression pass (100%). HTTP integration 7/9 pass (78%). Combined 109/111 = 98.2%. The 2 HTTP failures expose ONE real backend bug (global error handler strips custom error code); the underlying matching-v2 freeze/snapshot logic is itself correct.",
+    "frontend": "not tested (backend-only sprint per main agent's explicit request)"
+  },
+  "seed_data_creation": "Per-test transient car_requests via /api/customer/requests (Berlin/BMW X5 inspection, density='low'). No persistent seed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Sprint 2 dispatch snapshot logic is fully correct — all 5 invariants verified via the 12-test unit suite AND end-to-end through the public preview. The ONLY remaining issue is a cross-cutting bug in server.py's global HTTPException handler that strips dict-shaped detail.code values. Fix is localized to lines 670-679 of /app/backend/server.py. After main agent patches: re-run `EXPO_PUBLIC_BACKEND_URL=<preview-url> pytest tests/test_matching_v2_freeze_http.py -v` — expect 9/9 pass. Useful baseline: Berlin currently resolves to effectiveDensity='low' (multiplier 1.15) → policy='expanded'/radius=150/batch=10/ttl=20. Sprint 3 (executor) will read matching_dispatch_snapshot.status — currently always 'projected' on freeze.",
+  "rca_of_issue": "Contract: spec + router say POST /api/matching/v2/freeze returns 409 with body code='PRICING_NOT_CONFIRMED'. Actual: body code='CONFLICT'. Reproduction: `curl -X POST <url>/api/matching/v2/freeze/never-exists -H 'Authorization: Bearer <customer_token>'` → 409 with {'error':true,'code':'CONFLICT','message':\"…pricing projection is missing — dispatch snapshot requires a confirmed pricing snapshot\",'details':{}}. Root cause: /app/backend/server.py lines 670-679. The handler does `body = exc.detail if isinstance(exc.detail, dict) else {'message': str(exc.detail)}` then `msg = body.get('message'); payload = _normalize_error(exc.status_code, msg or '')` — _normalize_error sets `code` from HTTP status (CONFLICT for 409), discarding body['code']. Mitigation: extend the handler to honour an explicit `code` when present: `if isinstance(body, dict) and 'code' in body and 'message' in body: payload = {'error': True, 'code': body['code'], 'message': body['message'], 'details': body.get('details', {})}` BEFORE the else branch. Sprint 2 router code itself needs no changes."
+}

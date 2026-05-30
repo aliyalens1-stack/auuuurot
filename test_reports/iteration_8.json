@@ -1,0 +1,50 @@
+{
+  "summary": "Service Marketplace v1 backend — fully tested. All 26 pytest cases passed (100%). Covered categories endpoint, customer CRUD (create/me/get/cancel), provider browse with city/category/geo filters, bid create+idempotent update, accept-bid contact-unlock flow, admin list/stats/manual-assign, anti-bypass projections and role permissions. Regression of /api/health, /api/auth/login, /api/cities also green.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "POST /api/service-requests",
+        "issue": "Returns HTTP 200 instead of 201 for resource creation. Not a blocker, but inconsistent with REST conventions; tests accept both."
+      },
+      {
+        "endpoint": "POST /api/provider/service-requests/{id}/bids (repeat)",
+        "issue": "Idempotent re-submit returns full bid document including providerPhone/providerEmail to the provider themselves (router returns the raw doc on update path). It is only the provider's own contacts, so not an anti-bypass leak, but inconsistent with the public projection used on first create. Consider applying BID_PUBLIC_FIELDS on the update branch too."
+      },
+      {
+        "endpoint": "GET /api/admin/service-requests/stats",
+        "issue": "GMV is computed from service_bids where status=='accepted' AND avgCommissionPct is computed from service_requests where status=='assigned'. These two are correlated but the join is implicit; if bids are accepted via admin /assign path (which creates a fake accepted bid using budget.min as price), GMV may include zero-priced bids when budget is missing — verified by test_admin_manual_assign producing a bid with price=0 when no budget supplied."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_service_marketplace.py",
+    "/app/test_reports/pytest/service_marketplace.xml"
+  ],
+  "action_items": [
+    "(Optional) Return 201 Created for POST /api/service-requests and POST /api/provider/.../bids (created branch) — purely cosmetic.",
+    "(Optional) Apply BID_PUBLIC_FIELDS projection on the bid-update branch in router_provider.submit_bid to keep response shape consistent.",
+    "(Optional) In admin manual-assign, set bid price=0 only when budget truly missing AND mark adminAssigned bids to be excluded from GMV in /stats aggregation (or include only when price>0)."
+  ],
+  "critical_code_review_comments": [
+    "router_customer.create_service_request returns owner-view via dict-comprehension over OWNER_REQUEST_FIELDS. This works but is fragile because PUBLIC_REQUEST_FIELDS uses a Mongo projection with `_id:0` mixed with `field:1` — the dict-comprehension filter `OWNER_REQUEST_FIELDS[k] == 1` correctly excludes _id, OK.",
+    "Anti-bypass projection is enforced manually in customer GET; consider centralising into a single helper to avoid drift across endpoints.",
+    "submit_bid increments bidsCount only on first bid (good), but withdraw_bid decrements unconditionally — could push bidsCount negative if withdraw races with an admin assign. Not in scope of this test pass but worth fixing.",
+    "verify_user_token is called twice in create_service_request (once via header check, once via verify) — minor perf only."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_service_marketplace.py (new)"
+  ],
+  "success_rate": {"backend": "100% (26/26)", "frontend": "n/a (backend-only request)"},
+  "seed_data_creation": "Test created 3 TEST_-prefixed service_requests (1 tow Berlin, 1 wash Munich [cancelled], 1 battery Hamburg [admin-assigned]) and 1 bid + 1 admin-assigned bid. All marked with TEST_ prefix in description/message for easy cleanup.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Service Marketplace v1 uses Pure FastAPI routers in /app/backend/app/service_marketplace. Auth is JWT HS256 (sub, role, email). Provider role check accepts provider_owner/inspector/provider. Use EXPO_BACKEND_URL env or default https://999ad826-9a3c-42c1-bd8b-073df8bd305a.preview.emergentagent.com. Pytest file at /app/backend/tests/test_service_marketplace.py is reusable as regression. Note: tests rely on pytest.bid_id module attribute to share state between TestBids and TestAcceptBid — runs must be in default order.",
+  "rca_of_issue": "No bugs found. All 9 categories present, anti-bypass works (contactPhone hidden from non-owners, providerPhone/Email hidden in public bid projection, opened only after accept-bid), permissions enforced (customer→403 on /provider/*, non-owner→403 on accept/cancel, guest→401 on /me), bid idempotency works (re-POST updates same bid, bidsCount stays 1), accept-bid flips status to assigned and rejects others, admin stats returns expected shape with byStatus/byCategory/gmv/avgCommissionPct/platformRevenue."
+}

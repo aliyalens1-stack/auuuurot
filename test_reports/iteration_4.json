@@ -1,0 +1,34 @@
+{
+  "summary": "Re-validated Matching-v2 Sprint 2 after main agent's router-level fix (lines 142-155 of /app/backend/app/matching_v2/router.py — PricingNotConfirmedError now raises HTTPException with detail={'error':True,'code':'PRICING_NOT_CONFIRMED','message':...,'details':{jobId,pricingStatus}} so the global handler's `error=True` short-circuit at server.py:674 preserves the code verbatim). RESULT: 9/9 HTTP integration tests PASS (was 7/9). 102/102 regression unit tests PASS (snapshot 12, policy, pricing_v2, pricing_projection, pricing_v2b_freeze). Combined 111/111 = 100%. Manual curl against POST /api/matching/v2/freeze/never-exists-job confirms response body now contains code='PRICING_NOT_CONFIRMED' (and details.jobId + details.pricingStatus=null). No regression detected in the 7 previously-passing tests (auth gating, idempotency with admin↔customer actor switch, density-bridge byte-identity, GET snapshot, GET unknown→404).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_matching_v2_freeze_http.py (9/9 HTTP integration)",
+    "/app/backend/tests/test_matching_v2_snapshot.py (12/12 unit)",
+    "/app/test_reports/pytest/matching_v2_freeze_http_iter4.xml",
+    "/app/test_reports/pytest/matching_v2_regression_iter4.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Router-local fix is the correct scope for Sprint 2 — it does not change cross-cutting behaviour of server.py's global handler (which already supports the `error=True` short-circuit), so no other endpoints are affected by this change. The pattern (raise HTTPException with pre-normalised envelope) is a clean, minimal idempotent contract preservation.",
+    "Worth tracking as tech debt (NOT blocking Sprint 2): other endpoints that raise HTTPException(status, detail={'code':X,'message':Y}) without the `error:True` field will still see their `code` flattened to the HTTP status reason. A future cleanup could make the global handler honour an explicit `code` even when `error:True` is absent — but Sprint 2 does not require it."
+  ],
+  "updated_files": [],
+  "success_rate": {
+    "backend": "111/111 (100%) — 9 HTTP + 12 snapshot unit + 90 other regression",
+    "frontend": "not tested (backend-only sprint per main agent's explicit request)"
+  },
+  "seed_data_creation": "Per-test transient car_requests via /api/customer/requests (Berlin/BMW X5 inspection); no persistent seed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Matching-v2 Sprint 2 (immutable dispatch snapshot) is fully green end-to-end. Berlin currently resolves to effectiveDensity='low' (multiplier 1.15) → policy='expanded', dispatchRadiusKm=150, batchSize=10, ttlMinutes=20. matching_dispatch_snapshot.status is always 'projected' on freeze (Sprint 3 will introduce status transitions and executor). PricingNotConfirmedError → 409 with code='PRICING_NOT_CONFIRMED' and details={'jobId','pricingStatus'} is the locked contract — any future change must keep this envelope intact.",
+  "rca_of_issue": "Previous iteration (iter_3) found that POST /api/matching/v2/freeze/{jobId} returned body code='CONFLICT' instead of 'PRICING_NOT_CONFIRMED' because server.py's global http_exception_handler called _normalize_error(status_code, msg) which derived `code` from the HTTP status reason. Main agent's fix: the router now raises HTTPException(409, detail={'error':True,'code':'PRICING_NOT_CONFIRMED',...}). The global handler at server.py:674 has an existing short-circuit `if isinstance(body, dict) and body.get('error') is True: return JSONResponse(status_code=exc.status_code, content=body)` which now triggers and emits the envelope verbatim. Verified by curl + 9/9 pytest pass."
+}

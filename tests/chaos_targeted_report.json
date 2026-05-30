@@ -1,0 +1,62 @@
+{
+  "tests_total": 7,
+  "ok": 7,
+  "failed": 0,
+  "skipped": 0,
+  "details": [
+    {
+      "name": "race_for_jobs",
+      "racers": 50,
+      "jobs": 10,
+      "total_attempts": 500,
+      "exactly_one_winner": 10,
+      "double_grants_BUG": 0,
+      "no_grants_BUG": 0,
+      "rejected_409": 490,
+      "ok": true
+    },
+    {
+      "name": "skip_lifecycle",
+      "status_code": 409,
+      "expected": 409,
+      "ok": true,
+      "body": {
+        "error": true,
+        "code": "CONFLICT",
+        "message": "job must be in 'inspecting' status to submit report (current: claimed)",
+        "details": {}
+      }
+    },
+    {
+      "name": "anon_claim",
+      "status_code": 401,
+      "expected": "401 or 403",
+      "ok": true
+    },
+    {
+      "name": "cross_owner",
+      "status_code": 403,
+      "expected": "403",
+      "ok": true
+    },
+    {
+      "name": "duplicate_submit",
+      "first": 200,
+      "second": 409,
+      "expected": "200 then 409",
+      "ok": true
+    },
+    {
+      "name": "bad_checklist_key",
+      "status_code": 422,
+      "expected": 422,
+      "ok": true
+    },
+    {
+      "name": "oversize_photo",
+      "status_code": 413,
+      "expected": 413,
+      "ok": true
+    }
+  ]
+}
