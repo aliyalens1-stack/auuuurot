@@ -1,0 +1,36 @@
+{
+  "summary": "P6.6 Stabilization Pass: 30/30 backend tests PASSED (100%). New P6.4 endpoints GET /api/provider/freezes and GET /api/provider/attribution/me fully validated for auth gating, payload shape, admin→provider mirror semantics (platform freeze + matching freeze + reason+frozenAt propagation + unfreeze clears), window_days clamping (7→7, 9999→365), channel source vocabulary, and topRequests cap (≤5). All no-regression smoke also green: /api/health (db:connected), /api/system/health (orchestratorAlive:true), /api/cities (Berlin/Hamburg/München/Frankfurt am Main present), login for all 4 roles incl. inspector (after running seed_inspector.py), /api/auth/me, /api/marketplace/feed, and bad-password→401. Admin governance write paths (/api/admin/payments/{freeze,unfreeze,freeze-provider/{id},unfreeze-provider/{id}}, /api/admin/provider-operations/{slug}/{freeze,unfreeze}) all reject unauth and non-admin tokens (401/403) and accept admin token (200). No critical or minor issues found. Substrate is confirmed complete for Wave Ε.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/auth/login", "issue": "Login rate-limit is 5/min per IP, returning 429 once exceeded. Documented (not a bug) — tests now throttle fixture logins ~1.5s apart to stay under the limit. Other agents running rapid login flows from the same IP should be aware."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_p6_4_stabilization.py",
+    "/app/test_reports/pytest/p6_4_stabilization.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "governance_mirror.py exposes a clean read-only symmetry over admin freeze sources — no _id leakage observed; payload keys are camelCase as expected (frozen, platform.frozenReason, platform.frozenAt, matching.orgSlug).",
+    "Provider attribution endpoint correctly clamps window_days (1..365) and uses the documented source vocabulary {marketplace, quick_request, pre_engagement, boost, direct}. topRequests is empty in current substrate but length-bounded check holds."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_p6_4_stabilization.py (new)"
+  ],
+  "success_rate": {
+    "backend": "100% (30/30)",
+    "frontend": "not tested (backend-only request)"
+  },
+  "seed_data_creation": "Ran /app/backend/seed_inspector.py once at the start — inspector@autoservice.com / Inspector123! confirmed loginable thereafter.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend login is throttled at 5/min per IP. When writing pytest fixtures that login multiple roles in a session-scoped fixture, sleep ~1.5s between logins and back off on 429. Inspector account is seeded via /app/backend/seed_inspector.py — idempotent, safe to re-run. Cities endpoint returns Frankfurt as 'Frankfurt am Main' (substring match recommended) and München (not 'munich'). Use EXPO_PUBLIC_BACKEND_URL from /app/frontend/.env (https://mobile-app-preview-197.preview.emergentagent.com).",
+  "rca_of_issue": "N/A — no failing issues. Initial test run had 2 transient failures: (1) Frankfurt string strict-match (substrate returns 'Frankfurt am Main') — fixed in test; (2) session-fixture login starvation due to 5/min auth rate-limit when parametrized login tests fired first — fixed by routing all role logins through a single retry-capable session fixture with 1.5s spacing and exponential back-off."
+}

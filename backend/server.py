@@ -526,6 +526,7 @@ app.include_router(chat_v1_router)
 # 40 endpoints total (23 provider + 10 customer + 7 billing/experiments).
 # Регистрируем ДО catch-all NestJS proxy.
 from app.provider.router import router as provider_router  # noqa: E402
+from app.provider.governance_mirror import router as provider_governance_mirror_router  # noqa: E402  P6.4
 from app.customer.router import router as customer_router  # noqa: E402
 from app.vehicles import router as vehicles_router  # noqa: E402  Sprint 2B — Vehicle Memory MVP
 from app.vehicles.public_memory import (  # noqa: E402  Vehicle as Memory System (public)
@@ -553,6 +554,7 @@ from app.parsers.router import router as parsers_router  # noqa: E402  Berlin La
 from app.inspection.router import router as inspection_router  # noqa: E402  Berlin Launch B1 — Inspection Report
 from app.provider.onboarding import router as provider_onboarding_router  # noqa: E402  Berlin Launch B-PO — Provider Onboarding v1
 app.include_router(provider_router)
+app.include_router(provider_governance_mirror_router)  # P6.4 — provider-side mirror of admin freeze + attribution
 app.include_router(provider_onboarding_router)
 app.include_router(customer_router)
 app.include_router(vehicles_router)  # Sprint 2B — Vehicle Memory MVP
